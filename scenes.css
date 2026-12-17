@@ -79,3 +79,35 @@
   background: linear-gradient(transparent 24.5%, #d6332a 24.5% 25.5%, transparent 25.5% 49.5%, #f5f5f5 49.5% 50.5%, transparent 50.5% 74.5%, #d6332a 74.5% 75.5%, transparent 75.5%);
 }
 @keyframes shimmer { to { background-position: 160px 90px, -100px 110px, 0 0, 0 0; } }
+
+/* ---- opening title: gold, bevelled serif letters, in and out over ~3 s ---- */
+.intro { position: fixed; inset: 0; z-index: 30; display: grid; align-content: start; justify-items: center; padding-top: 13vh; pointer-events: none; text-align: center; }
+.intro[hidden] { display: none; }
+.intro h2 {
+  margin: 0; font: 800 clamp(44px, 12vw, 112px)/1 Georgia, 'Times New Roman', serif; letter-spacing: 0.03em;
+  background: linear-gradient(180deg, #fff6d2 0%, #f2c14e 40%, #a8701f 60%, #f7d886 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 1px 0 #8a5a1c) drop-shadow(0 2px 0 #74490f) drop-shadow(0 3px 0 #5e3b0c) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.6));
+  animation: introTitle 3.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.intro p { margin: 10px 0 0; color: #f3e2c2; font-size: 12px; letter-spacing: 0.42em; text-transform: uppercase; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); animation: introTitle 3.2s 0.15s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes introTitle {
+  0% { opacity: 0; transform: translateY(22px) scale(0.92); }
+  20% { opacity: 1; transform: none; }
+  78% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-12px) scale(1.02); }
+}
+.app { transition: opacity 0.6s ease; }
+.intro-on .app, .cinema .app { opacity: 0; } /* the HUD steps aside for the shot; still clickable underneath */
+
+/* ---- checkmate shot: letterbox bars and a vignette ---- */
+.cinema-bars span { position: fixed; left: 0; right: 0; height: 9vh; background: #050302; z-index: 25; pointer-events: none; transform: scaleY(0); transition: transform 0.6s ease; }
+.cinema-bars span:first-child { top: 0; transform-origin: top; }
+.cinema-bars span:last-child { bottom: 0; transform-origin: bottom; }
+.cinema .cinema-bars span { transform: scaleY(1); }
+.cinema-bars::after { content: ''; position: fixed; inset: 0; z-index: 24; pointer-events: none; opacity: 0; transition: opacity 0.8s ease; background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.6) 100%); }
+.cinema .cinema-bars::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .intro h2, .intro p { animation-duration: 1.2s; }
+  .cinema-bars span, .cinema-bars::after, .app { transition: none; }
+}

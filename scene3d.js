@@ -8,7 +8,7 @@ import { park } from './room-park.js';
 import { office } from './room-office.js';
 import { pool } from './room-pool.js';
 
-export const TABLE_Y = -0.15; // table surface
+export const TABLE_Y = -0.75; // table surface: the chest board stands 0.87 tall on it
 const FILES = 'abcdefgh';
 
 /** Rounded lacquered table with legs and a flower vase (the chess clock lives in clock3d.js). */
@@ -72,15 +72,43 @@ export function coordinates(ctx, size) {
   }
 }
 
-/** Varnished walnut frame with the file and rank letters printed on its face. */
+/** A square ring (outer half-size `o`, inner `i`) lying flat, as an extruded shape with an optional bevel. */
+function squareRing(o, i, depth, bevel = 0) {
+  const shape = new THREE.Shape([[-o, -o], [o, -o], [o, o], [-o, o]].map(([x, y]) => new THREE.Vector2(x, y)));
+  shape.holes.push(new THREE.Path([[-i, -i], [-i, i], [i, i], [i, -i]].map(([x, y]) => new THREE.Vector2(x, y))));
+  return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3 }).rotateX(-Math.PI / 2);
+}
+
+/**
+ * A walnut chest board: the printed face around the squares (file/rank letters), a raised moulded rim, a deep body
+ * with a drawer seam and a brass pull, a stepped plinth and four feet, standing on the table. `materials` are the
+ * [edge, face] pair the themes restyle; every wooden part shares the edge material so a theme covers the chest.
+ */
 export function buildFrame() {
-  const varnish = { roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.1 };
-  const walnut = new THREE.MeshPhysicalMaterial({ map: woodTexture('#3b1f0f', '#150802', { size: 256, lines: 50 }), ...varnish });
-  const face = new THREE.MeshPhysicalMaterial({ map: woodTexture('#3b1f0f', '#150802', { size: 1024, lines: 160, draw: coordinates }), ...varnish });
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.3, 9.4), [walnut, walnut, face, walnut, walnut, walnut]);
-  frame.position.y = -0.05;
-  frame.castShadow = frame.receiveShadow = true;
-  return frame;
+  const varnish = { roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.08 };
+  const walnut = new THREE.MeshPhysicalMaterial({ map: woodTexture('#4a2614', '#160803', { size: 512, lines: 90 }), ...varnish });
+  const face = new THREE.MeshPhysicalMaterial({ map: woodTexture('#4a2614', '#160803', { size: 1024, lines: 160, draw: coordinates }), ...varnish });
+  const group = new THREE.Group();
+  const add = (geo, mat, y = 0) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = m.receiveShadow = true; group.add(m); return m; };
+
+  add(new THREE.BoxGeometry(9.4, 0.3, 9.4), [walnut, walnut, face, walnut, walnut, walnut], -0.05); // face, flush under the squares
+  add(squareRing(4.06, 4.0, 0.006), new THREE.MeshPhysicalMaterial({ color: 0xe8cf9f, roughness: 0.4, clearcoat: 1 }), 0.101); // maple stringing
+  add(squareRing(4.96, 4.7, 0.1, 0.04), walnut, 0.06); // raised rim, its bevel catching the light like a moulding
+  const body = 4.92;
+  const bodyTop = -0.2;
+  const bodyBottom = TABLE_Y + 0.16;
+  add(new THREE.BoxGeometry(body * 2, bodyTop - bodyBottom, body * 2), walnut, (bodyTop + bodyBottom) / 2);
+  const seam = new THREE.MeshStandardMaterial({ color: 0x0c0502, roughness: 0.9 }); // drawer line, dark and matte
+  add(squareRing(body + 0.004, body - 0.05, 0.025), seam, (bodyTop + bodyBottom) / 2);
+  add(squareRing(5.02, 4.7, 0.07, 0.03), walnut, bodyBottom); // stepped plinth
+  const brass = new THREE.MeshPhysicalMaterial({ color: 0xc9a45c, metalness: 1, roughness: 0.28, clearcoat: 0.6 });
+  const pull = add(new THREE.CylinderGeometry(0.13, 0.13, 0.07, 24).rotateZ(Math.PI / 2), brass, (bodyTop + bodyBottom) / 2);
+  pull.position.x = body + 0.035;
+  for (const [x, z] of [[-4.6, -4.6], [4.6, -4.6], [-4.6, 4.6], [4.6, 4.6]]) {
+    add(new THREE.CylinderGeometry(0.28, 0.22, 0.16, 20), walnut, TABLE_Y + 0.08).position.set(x, TABLE_Y + 0.08, z);
+  }
+  group.userData.materials = [walnut, face];
+  return group;
 }
 
 /** Text printed on the table, `width` x `depth` units: the status line at the player's edge, or a small badge. */

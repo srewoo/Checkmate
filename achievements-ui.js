@@ -1,18 +1,19 @@
 // Feeds game events into achievements.js, toasts new unlocks, and renders the list in the settings dialog.
 import { ACHIEVEMENTS, check, loadUnlocked, saveUnlocked } from './achievements.js';
+import { store } from './cloud.js';
 import { OPPONENTS } from './ladder.js';
 import { ladderState } from './ladder-ui.js';
 import { puzzleStats } from './puzzle-mode.js';
 import { toast } from './toast.js';
 import { g, $, on, vsComputer } from './state.js';
 
-const unlocked = loadUnlocked(localStorage);
+const unlocked = loadUnlocked(store);
 
 function feed(event, ctx) {
   const fresh = check(event, ctx, unlocked);
   if (!fresh.length) return;
   for (const id of fresh) { unlocked.add(id); toast(`🏆 ${ACHIEVEMENTS[id].name}`, 'trophy', 2800); }
-  saveUnlocked(localStorage, unlocked);
+  saveUnlocked(store, unlocked);
   renderAchievements();
 }
 

@@ -20,6 +20,8 @@ export function parseSpoken(raw) {
   if (/\b(undo|take ?back)\b/.test(text)) return { cmd: 'undo' };
   if (/\bflip\b/.test(text)) return { cmd: 'flip' };
   if (/\b(new game|restart)\b/.test(text)) return { cmd: 'new' };
+  const query = parseQuery(text);
+  if (query) return query;
   if (/\b(castle|castles|castling)\b|\bo o\b/.test(text)) {
     return { castle: /\b(long|queen ?side)\b|\bo o o\b/.test(text) ? 'O-O-O' : 'O-O' };
   }
@@ -54,6 +56,24 @@ export function parseSpoken(raw) {
   const capture = /\b(takes|take|captures|capture|x)\b/.test(body);
   const [from, to] = squares.length >= 2 ? squares.slice(-2) : [undefined, squares[0]];
   return { piece, from, to, file, promo, capture };
+}
+
+const PLURALS = { kings: 'k', queens: 'q', rooks: 'r', bishops: 'b', knights: 'n', nights: 'n', pawns: 'p' };
+
+/** Blindfold questions: "where is my queen", "where are their knights", "what's on e4", "peek". */
+function parseQuery(text) {
+  if (/\b(peek|show (?:me )?(?:the )?board)\b/.test(text)) return { cmd: 'peek' };
+  const what = /\bwhat(?:'s|s| is)? (?:on|at)\b(.*)/.exec(text);
+  if (what) {
+    const sq = what[1].split(/\s+/).map((t) => CHARS[t] ?? t).join('').match(/[a-h][1-8]/);
+    return sq ? { cmd: 'what', square: sq[0] } : null;
+  }
+  if (!/\bwhere(?:'s|s| is| are)?\b/.test(text)) return null;
+  const toks = text.split(/\s+/);
+  const piece = toks.map((t) => PIECES[t] ?? PLURALS[t]).find(Boolean);
+  const side = /\bwhite\b/.test(text) ? 'w' : /\bblack\b/.test(text) ? 'b'
+    : /\b(their|his|her|your|opponent\S*|enemy)\b/.test(text) ? 'them' : 'me';
+  return { cmd: 'where', piece, side };
 }
 
 /** Narrow chess.js verbose moves to the ones an intent could mean. */

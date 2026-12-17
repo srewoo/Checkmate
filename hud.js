@@ -5,6 +5,7 @@ import { renderClockHud } from './clock.js';
 import { materialBalance } from './result.js';
 import { showResult } from './dialogs.js';
 import { saveGame } from './persist.js';
+import { openingName } from './openings.js';
 import { g, $, result, isOver, canHumanMove, sideName, emit, sfx, vsComputer } from './state.js';
 
 let reviewCache = { ply: null, chess: null };
@@ -12,7 +13,7 @@ let reviewCache = { ply: null, chess: null };
 export function shown() {
   if (g.review === null) return g.chess;
   if (reviewCache.ply !== g.review || reviewCache.len !== g.chess.history().length) {
-    const c = new Chess();
+    const c = new Chess(g.startFen ?? undefined); // drills start from their own position
     for (const san of g.chess.history().slice(0, g.review)) c.move(san);
     reviewCache = { ply: g.review, len: g.chess.history().length, chess: c };
   }
@@ -22,6 +23,7 @@ export function shown() {
 function statusText() {
   if (g.review !== null) return `Reviewing move ${Math.ceil(g.review / 2)} · click the board to return`;
   if (g.status) return g.status;
+  if (g.settings.mode === 'analysis') return analysisStatus(g.chess);
   const r = result();
   if (r) return r.winner ? `${r.reason} · ${sideName(r.winner)} wins` : `${r.reason} · draw`;
   if (g.settings.mode === 'online' && !g.online?.open) return 'Waiting for opponent… (open settings to connect)';
@@ -29,6 +31,14 @@ function statusText() {
   const who = myColor === null ? sideName(chess.turn()) : chess.turn() === myColor ? 'Your turn' : g.thinking ? `${g.opponent} is thinking…` : 'Opponent to move';
   return `${who}${myColor === null ? ' to move' : ''}${chess.inCheck() ? ' · check!' : ''}`;
 }
+
+function analysisStatus(c) {
+  const end = c.isCheckmate() ? ' · checkmate' : c.isStalemate() ? ' · stalemate' : c.isDraw() ? ' · drawn position' : c.inCheck() ? ' · check' : '';
+  return `Analysis · ${sideName(c.turn())} to move${end}`;
+}
+
+/** Blindfold hides the pieces while the game is live; reviewing, a finished game and a peek show them. */
+const blind = () => g.settings.blind && g.review === null && !isOver() && g.settings.mode !== 'puzzle' && Date.now() >= g.peekUntil;
 
 function renderMoves() {
   const h = g.chess.history();
@@ -43,15 +53,20 @@ function renderMoves() {
 function renderButtons() {
   const { settings, chess } = g;
   const live = settings.mode !== 'puzzle';
+  const fight = ['local', 'ai', 'online'].includes(settings.mode); // modes with a result to agree or concede
   $('undo').disabled = settings.mode === 'online' || g.thinking || g.busy || !chess.history().length;
   const idle = isOver() || g.thinking || (settings.mode === 'online' && !g.online?.open);
-  $('resign').hidden = $('draw').hidden = $('undo').hidden = !live;
+  $('undo').hidden = !live;
+  $('resign').hidden = !live || settings.mode === 'analysis';
+  $('draw').hidden = !fight;
+  $('peek').hidden = !settings.blind || !live;
   $('resign').disabled = idle;
   $('resign').textContent = $('resign').dataset.armed ? 'Confirm resign' : 'Resign';
   $('draw').disabled = idle || g.drawOffer === 'me';
   $('draw').textContent = g.drawOffer === 'them' ? 'Accept draw' : g.drawOffer === 'me' ? 'Draw offered' : $('draw').dataset.armed ? 'Confirm draw' : 'Offer draw';
-  $('newGame').textContent = !live ? 'Next puzzle' : $('newGame').dataset.armed ? 'Confirm new game' : 'New game';
-  $('hintBtn').hidden = !vsComputer() && settings.mode !== 'puzzle';
+  $('newGame').textContent = !live ? 'Next puzzle' : g.newOffer === 'them' ? 'Accept new game' : g.newOffer === 'me' ? 'New game offered'
+    : $('newGame').dataset.armed ? 'Confirm new game' : 'New game';
+  $('hintBtn').hidden = !vsComputer() && !['puzzle', 'drill', 'opening'].includes(settings.mode);
   $('hintBtn').disabled = g.hinting || !canHumanMove();
 }
 
@@ -67,13 +82,15 @@ function persist() {
 
 export function update() {
   const pos = shown();
-  const view = g.review === null ? g.view : { ...g.view, selected: undefined, targets: new Map(), last: pos.history({ verbose: true }).at(-1) };
+  const base = g.review === null ? g.view : { ...g.view, selected: undefined, targets: new Map(), last: pos.history({ verbose: true }).at(-1) };
+  const view = { ...base, blind: blind() };
   if (g.board3d && g.settings.tilt) g.board3d.render(pos, view, statusText());
   else renderBoard($('board'), pos, view);
   $('status').textContent = statusText();
   renderMoves();
   const bal = materialBalance(pos);
   $('material').textContent = bal ? `${sideName(bal > 0 ? 'w' : 'b')} +${Math.abs(bal)}` : 'Material even';
+  $('opening').textContent = g.startFen || g.settings.mode === 'puzzle' ? '' : openingName(pos.history());
   renderButtons();
   persist();
   renderClock();
@@ -91,8 +108,14 @@ function announce() {
   sfx('end');
   const title = !r.winner ? 'Draw' : g.myColor === null ? `${sideName(r.winner)} wins` : r.winner === g.myColor ? 'You win!' : 'You lost';
   const hints = g.hintsUsed ? ` · ${g.hintsUsed} hint${g.hintsUsed > 1 ? 's' : ''} used` : '';
-  showResult(title, r.reason + hints, g.chess.pgn(), () => emit('rematch'));
-  emit('gameover', { r, title });
+  const show = () => {
+    showResult(title, r.reason + hints, g.chess.pgn(), () => emit('rematch'));
+    emit('gameover', { r, title });
+  };
+  const wait = g.settings.tilt ? g.board3d?.cardDelay() ?? 0 : 0; // let the 3D checkmate shot play first
+  if (!wait) return show();
+  const gid = g.gameId;
+  setTimeout(() => { if (gid === g.gameId && isOver()) show(); }, wait);
 }
 
 const lowWarned = new Set();

@@ -8,7 +8,7 @@ const NAMES = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: '
 /**
  * @param {HTMLElement} el
  * @param {import('./vendor/chess.js').Chess} chess
- * @param {{flipped:boolean, selected?:string, targets:Map<string,boolean>, last?:{from:string,to:string}}} view
+ * @param {{flipped:boolean, blind?:boolean, selected?:string, targets:Map<string,boolean>, last?:{from:string,to:string}}} view
  */
 export function renderBoard(el, chess, view) {
   const checkSq = chess.inCheck() ? kingSquare(chess, chess.turn()) : null;
@@ -25,8 +25,9 @@ export function renderBoard(el, chess, view) {
     if (sq === checkSq) cls.push('check');
     const rank = i % 8 === 0 ? `<i class="rk">${r + 1}</i>` : '';
     const file = i >= 56 ? `<i class="fl">${FILES[f]}</i>` : '';
-    const piece = p ? `<b class="pc ${p.color}">${GLYPH[p.type]}</b>` : '';
-    html.push(`<div class="${cls.join(' ')}" data-sq="${sq}" role="gridcell" tabindex="0" aria-label="${sq}${p ? ` ${p.color === 'w' ? 'white' : 'black'} ${NAMES[p.type]}` : ''}">${rank}${file}${piece}</div>`);
+    const shown = p && !view.blind; // blindfold: the squares stay, the pieces (and their names) don't
+    const piece = shown ? `<b class="pc ${p.color}">${GLYPH[p.type]}</b>` : '';
+    html.push(`<div class="${cls.join(' ')}" data-sq="${sq}" role="gridcell" tabindex="0" aria-label="${sq}${shown ? ` ${p.color === 'w' ? 'white' : 'black'} ${NAMES[p.type]}` : ''}">${rank}${file}${piece}</div>`);
   }
   el.innerHTML = html.join('');
 }

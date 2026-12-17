@@ -1,12 +1,16 @@
 // Wires the opponent ladder into play: which engine level to use, the opponent's name and voice lines, and
 // recording results. Only active when Difficulty is "Opponent ladder".
 import { OPPONENTS, loadLadder, saveLadder, recordResult } from './ladder.js';
+import { store } from './cloud.js';
 import { speak } from './voice.js';
 import { g, $, heard, on } from './state.js';
 
-let ladder = loadLadder(localStorage);
+let ladder = loadLadder(store);
 const active = () => g.settings.mode === 'ai' && g.settings.level === 'ladder';
 const current = () => OPPONENTS[ladder.rung];
+
+/** The next ladder opponent and the player's standing, for the home screen. */
+export const ladderNext = () => ({ name: current().name, rating: current().rating, mine: ladder.rating, beaten: ladder.beaten, total: OPPONENTS.length });
 
 /** What engines.js should play at for the current settings. */
 export const aiLevel = (settings) => (settings.mode === 'ai' && settings.level === 'ladder' ? current().level : settings.level);
@@ -42,7 +46,7 @@ on('gameover', ({ r }) => {
   const score = r.winner === null ? 0.5 : r.winner === g.myColor ? 1 : 0;
   const before = ladder.rating;
   ladder = recordResult(ladder, score);
-  saveLadder(localStorage, ladder);
+  saveLadder(store, ladder);
   say(score === 1 ? o.lines.lose : score === 0 ? o.lines.win : 'A draw. Honour is shared.');
   const next = ladder.rung !== OPPONENTS.indexOf(o) ? ` · Unlocked: ${current().name}!` : '';
   $('resultExtra').textContent = `${o.name} · rating ${before} → ${ladder.rating}${next}`;

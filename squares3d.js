@@ -15,8 +15,8 @@ export function buildSquares(scene) {
   const rings = new Map();
   const varnish = { roughness: 0.5, clearcoat: 0.9, clearcoatRoughness: 0.12 };
   const tileMats = [0, 1, 2, 3].flatMap((i) => [
-    new THREE.MeshPhysicalMaterial({ map: woodTexture('#f1c48a', '#b06e36', { lines: 30 }), ...varnish }),
-    new THREE.MeshPhysicalMaterial({ map: woodTexture('#6e4127', '#2a1408', { lines: 30 }), ...varnish }),
+    new THREE.MeshPhysicalMaterial({ map: woodTexture('#ecd2a2', '#b98d58', { lines: 30 }), ...varnish }), // maple
+    new THREE.MeshPhysicalMaterial({ map: woodTexture('#55311c', '#1d0e06', { lines: 30 }), ...varnish }), // wenge
   ].map((m) => { m.map.rotation = i * 1.3; m.map.offset.set(i * 0.31, i * 0.17); return m; }));
   const tileGeo = new THREE.BoxGeometry(0.96, 0.14, 0.96);
   const overGeo = new THREE.PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2);

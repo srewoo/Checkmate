@@ -1,6 +1,7 @@
 // Short-lived particle effects: a dust puff on captures and confetti on checkmate. Each effect is one draw call.
 import * as THREE from './vendor/three.module.min.js';
 import { calm } from './motion3d.js';
+import { TABLE_Y } from './scene3d.js';
 
 const dummy = new THREE.Object3D();
 const GRAVITY = 9.8;
@@ -34,7 +35,7 @@ function burst(scene, { count, geo, colors, origin, spread, speed, up, life, spi
       q.v.y -= GRAVITY * dt * (spin ? 0.3 : 0.02); // confetti flutters; dust barely falls
       q.v.multiplyScalar(spin ? 0.985 : 0.93);
       q.p.addScaledVector(q.v, dt);
-      const floor = Math.abs(q.p.x) < 4.7 && Math.abs(q.p.z) < 4.7 ? 0.13 : -0.14; // board top or table top
+      const floor = Math.abs(q.p.x) < 4.7 && Math.abs(q.p.z) < 4.7 ? 0.13 : TABLE_Y + 0.01; // board top or table top
       if (spin && q.p.y < floor) { q.p.y = floor; q.v.set(0, 0, 0); q.w = 0; q.r.x = Math.PI / 2; q.r.y = 0; }
       q.r.x += q.w * dt;
       q.r.y += q.w * dt * 0.7;
@@ -45,6 +46,59 @@ function burst(scene, { count, geo, colors, origin, spread, speed, up, life, spi
       mesh.setMatrixAt(i, dummy.matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;
+    return true;
+  };
+}
+
+/** Soft round sprite for glowing particles, drawn once. */
+let glowSprite;
+function glowTexture() {
+  if (glowSprite) return glowSprite;
+  const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.35, 'rgba(255,255,255,0.55)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  glowSprite = new THREE.CanvasTexture(c);
+  return glowSprite;
+}
+
+/** A glowing streak behind `obj` for `life` s: points dropped along its path fade out over `fade` s. One draw call. */
+function trail(scene, obj, { life, fade = 0.55, color = 0x7fe9ff, size = 0.32, max = 160 }) {
+  const pos = new Float32Array(max * 3);
+  const col = new Float32Array(max * 3);
+  const born = new Float64Array(max).fill(-1e9);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const mat = new THREE.PointsMaterial({ size, map: glowTexture(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false;
+  scene.add(points);
+  const tint = new THREE.Color(color);
+  const t0 = performance.now();
+  let head = 0;
+  const p = new THREE.Vector3();
+  return (now) => {
+    const age = (now - t0) / 1000;
+    if (age < life) { // drop a fresh point (with a little jitter, so the streak sparkles) at the object's centre
+      obj.getWorldPosition(p);
+      pos.set([p.x + (Math.random() - 0.5) * 0.12, p.y + 0.5 + (Math.random() - 0.5) * 0.12, p.z + (Math.random() - 0.5) * 0.12], head * 3);
+      born[head] = now;
+      head = (head + 1) % max;
+    }
+    let alive = false;
+    for (let i = 0; i < max; i++) {
+      const k = 1 - (now - born[i]) / (fade * 1000);
+      const a = Math.max(0, k);
+      if (a > 0) alive = true;
+      col[i * 3] = tint.r * a; col[i * 3 + 1] = tint.g * a; col[i * 3 + 2] = tint.b * a; // additive: black = invisible
+    }
+    geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;
+    if (age >= life && !alive) { scene.remove(points); geo.dispose(); mat.dispose(); return false; }
     return true;
   };
 }
@@ -70,6 +124,12 @@ export function createFx(scene) {
     /** A small gold fountain from one square: the "great move" reaction. */
     sparkle(at) {
       add(() => burst(scene, { count: 60, geo: confettiGeo, colors: [...GOLD, 0xfff3c4], origin: at.clone().setY(0.6), spread: 0.5, speed: 1.4, up: 4, life: 2.2, spin: 12 }));
+    },
+    /** Glowing streak following `obj` (the intro knight's leap). */
+    trail(obj, life) { add(() => trail(scene, obj, { life })); },
+    /** Cool blue-white sparkles: the intro knight's take-off and landing. */
+    twinkle(at) {
+      add(() => burst(scene, { count: 40, geo: confettiGeo, colors: [0xbff6ff, 0x7fe9ff, 0xffffff], origin: at.clone().setY(0.4), spread: 0.8, speed: 1.6, up: 2.6, life: 1.4, spin: 10 }));
     },
     tick(now) { live = live.filter((step) => step(now)); },
   };

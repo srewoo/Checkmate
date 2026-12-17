@@ -5,11 +5,28 @@ import { rnd } from './textures3d.js';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const wrap9 = (s, draw) => { for (const ox of [-s, 0, s]) for (const oy of [-s, 0, s]) draw(ox, oy); };
 
+/** `n` dark or light specks of `size` px, written straight into pixels (one draw, not n fillRects) and wrapped at
+ * the edges so the texture still tiles. */
 function speckle(g, s, n, alpha, size = 2) {
+  const img = new ImageData(s, s);
+  const d = img.data;
+  const z = Math.max(1, Math.round(size));
   for (let i = 0; i < n; i++) {
-    g.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},${Math.random() * alpha})`;
-    g.fillRect(Math.random() * s, Math.random() * s, size, size);
+    const x = Math.floor(Math.random() * s);
+    const y = Math.floor(Math.random() * s);
+    const v = Math.random() < 0.5 ? 0 : 255;
+    const a = Math.random() * alpha * 255;
+    for (let dy = 0; dy < z; dy++) {
+      for (let dx = 0; dx < z; dx++) {
+        const k = (((y + dy) % s) * s + ((x + dx) % s)) * 4;
+        d[k] = d[k + 1] = d[k + 2] = v;
+        d[k + 3] = a;
+      }
+    }
   }
+  const layer = new OffscreenCanvas(s, s);
+  layer.getContext('2d').putImageData(img, 0, 0);
+  g.drawImage(layer, 0, 0); // composited over what's there, like the old translucent fillRects
 }
 
 function blotches(g, s, n, colors, alpha, rMin, rMax) {

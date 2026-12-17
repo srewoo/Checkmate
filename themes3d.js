@@ -10,9 +10,9 @@ const polish = { clearcoat: 1, clearcoatRoughness: 0.05 };
 
 const THEMES = {
   marble: {
-    w: { draw: T.marble('#ebe7e0', '#7a756f'), roughness: 0.18, envMapIntensity: 0.8, ...polish },
+    w: { draw: T.marble('#d8d2c6', '#7a756f'), roughness: 0.24, envMapIntensity: 0.5, ...polish }, // off-white: pure white blew out and hid the turned form
     b: { draw: T.marble('#1c1c1f', '#b9b3a9'), roughness: 0.15, envMapIntensity: 0.9, ...polish },
-    light: { draw: T.marble('#ece8e1', '#9b958c'), roughness: 0.22, envMapIntensity: 0.5, ...polish },
+    light: { draw: T.marble('#dcd5c7', '#9b958c'), roughness: 0.22, envMapIntensity: 0.45, ...polish },
     dark: { draw: T.marble('#28372f', '#a9b8ad'), roughness: 0.2, envMapIntensity: 0.5, ...polish },
     frame: { draw: T.marble('#1d1f22', '#6f6b66'), roughness: 0.25, envMapIntensity: 0.5, ...polish },
   },

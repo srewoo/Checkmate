@@ -3,18 +3,20 @@
 import { Chess } from './vendor/chess.js';
 import { resultOf } from './result.js';
 import { playSfx } from './sfx.js';
+import { store } from './cloud.js';
 
 const KEY = 'checkmate.settings';
 export const DEFAULTS = {
   mode: 'local', color: 'w', level: 'medium', style: 'balanced', engine: 'stockfish', clock: '10+0', pz: 'rush', scene: 'indoor', theme: 'wood',
-  tilt: true, speak: true, ambient: true, sfx: true, react: true, evalBar: false, panelMin: false,
+  tilt: true, speak: true, ambient: true, sfx: true, react: true, evalBar: false, panelMin: false, blind: false,
+  drill: 'kq-k', opening: 'ruy-closed',
 };
 
 function readSaved() {
-  try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; }
+  try { return JSON.parse(store.getItem(KEY)) ?? {}; } catch { return {}; }
 }
 export function saveSettings() {
-  try { localStorage.setItem(KEY, JSON.stringify(g.settings)); } catch { /* storage disabled: settings just won't persist */ }
+  try { store.setItem(KEY, JSON.stringify(g.settings)); } catch { /* storage disabled: settings just won't persist */ }
 }
 
 export const g = {
@@ -28,6 +30,11 @@ export const g = {
   clock: null, // null = no time control
   ended: null, // resignation or agreed draw: {winner, reason}
   drawOffer: null, // online: 'me' | 'them'
+  newOffer: null, // online, mid-game: who asked for a new game, 'me' | 'them'
+  onlineClock: 'off', // online: the host's time control, shared in the 'hello' message
+  startFen: null, // drills start from a set position; null = the normal start
+  bookDone: false, // opening trainer: the book line is finished and the computer plays on
+  peekUntil: 0, // blindfold: pieces show until this time (Date.now())
   hintsUsed: 0,
   hinting: false,
   hintMove: null, // a mode's own hint source (puzzles): () => move, null = ask Stockfish
@@ -46,11 +53,15 @@ export const heard = (text) => { $('heard').textContent = text; };
 export const sfx = (kind) => { if (g.settings.sfx) playSfx(kind); };
 export const vsComputer = () => g.settings.mode === 'ai';
 
-export const result = () => (g.settings.mode === 'puzzle' ? null : resultOf(g.chess, g.clock?.state().flagged, g.ended));
+const NO_RESULT = new Set(['puzzle', 'analysis']); // modes with no win/lose: puzzles judge moves, analysis is free
+export const result = () => (NO_RESULT.has(g.settings.mode) ? null : resultOf(g.chess, g.clock?.state().flagged, g.ended));
 export const isOver = () => Boolean(result());
 export const canHumanMove = () =>
   !isOver() && !g.thinking && !g.busy && g.review === null && (g.myColor === null || g.chess.turn() === g.myColor) &&
   (g.settings.mode !== 'online' || Boolean(g.online?.open));
+
+/** Per-mode hooks filled by mode modules: modes[mode].setup() -> {fen?, myColor?} for a new game. */
+export const modes = {};
 
 // Events: 'newgame', 'move' {m, by: 'human'|'computer'|'peer'|'puzzle', before}, 'update', 'gameover' {r, title},
 // 'rematch', 'undo'.
