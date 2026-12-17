@@ -18,7 +18,7 @@ export function setupVoice({ chess, commit, canHumanMove, runCmd, heard }) {
   async function handleSpeech(alts) {
     heard(`“${alts[0]}”`);
     const cmd = alts.map(parseSpoken).find((i) => i?.cmd);
-    if (cmd) return runCmd[cmd.cmd]();
+    if (cmd) return runCmd[cmd.cmd](cmd); // blindfold questions carry their piece / square
     if (!canHumanMove()) return heard(`“${alts[0]}” · it's not your move.`);
 
     const legal = chess.moves({ verbose: true });

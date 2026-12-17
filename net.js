@@ -1,8 +1,15 @@
 // Peer-to-peer play between two extension users. No backend: WebRTC data channel,
 // signalling done by copy-pasting two codes (invite -> reply) over any chat app.
-// ponytail: manual code exchange; add a signalling relay (e.g. PeerJS) if room codes are wanted.
+// ponytail: manual code exchange; room codes would need a signalling relay, i.e. a server this project doesn't run.
 
-const ICE = [{ urls: 'stun:stun.l.google.com:19302' }]; // public STUN, only used for NAT discovery
+const STUN = { urls: 'stun:stun.l.google.com:19302' }; // public STUN, only used for NAT discovery
+const MAX_MESSAGE = 8000; // a resumed game's move list fits; anything bigger from a peer is dropped
+
+/** The ICE servers: Google's STUN, plus the player's own TURN relay when given (for strict NATs). */
+export function iceServers(turn) {
+  const valid = turn && /^turns?:[^\s]+$/.test(turn.url ?? '');
+  return valid ? [STUN, { urls: turn.url, username: turn.username ?? '', credential: turn.credential ?? '' }] : [STUN];
+}
 
 async function pack(desc) {
   const json = JSON.stringify({ type: desc.type, sdp: desc.sdp });
@@ -32,15 +39,15 @@ const iceDone = (pc) => new Promise((resolve) => {
 });
 
 /** Shared plumbing. `onMessage(obj)` gets parsed JSON; `onState('open'|'closed')`. */
-function peer({ onMessage, onState }) {
-  const pc = new RTCPeerConnection({ iceServers: ICE });
+function peer({ onMessage, onState, turn }) {
+  const pc = new RTCPeerConnection({ iceServers: iceServers(turn) });
   let channel;
   const wire = (ch) => {
     channel = ch;
     ch.onopen = () => onState('open');
     ch.onclose = () => onState('closed');
     ch.onmessage = (e) => {
-      if (typeof e.data !== 'string' || e.data.length > 2000) return;
+      if (typeof e.data !== 'string' || e.data.length > MAX_MESSAGE) return;
       try { onMessage(JSON.parse(e.data)); } catch { /* ignore junk from peer */ }
     };
   };

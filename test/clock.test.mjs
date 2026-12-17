@@ -43,3 +43,18 @@ test('flag fall, undo restores both clocks, stop freezes', () => {
   now.t = 99000;
   assert.equal(c.state().b, 50000);
 });
+
+test('clock: set() takes the online mover\'s own reading of their time', async () => {
+  const { createClock } = await import('../clock.js');
+  let t = 0;
+  const c = createClock({ base: 60000, inc: 0 }, () => t);
+  c.moved('w');
+  t = 5000;
+  c.moved('b');
+  c.set('b', 50000);
+  assert.equal(c.state().b, 50000);
+  c.set('b', Number.NaN);
+  assert.equal(c.state().b, 50000);
+  c.set('w', -5);
+  assert.equal(c.state().w, 0);
+});

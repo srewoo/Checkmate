@@ -1,0 +1,5 @@
+{
+  "extName": { "message": "Checkmate · Voice Chess", "description": "Extension name in the Chrome Web Store and chrome://extensions." },
+  "extDescription": { "message": "Play chess by voice or mouse: two players on one device, vs computer, or peer-to-peer online.", "description": "Short store description, at most 132 characters." },
+  "actionTitle": { "message": "Play Checkmate", "description": "Tooltip on the toolbar button." }
+}

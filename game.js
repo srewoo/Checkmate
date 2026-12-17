@@ -6,6 +6,9 @@ import { setupVoice } from './voice-ui.js';
 import { setupOnline } from './online.js';
 import { setAmbient } from './ambient.js';
 import { loadGame } from './persist.js';
+import { gpuRecovery } from './gpu-recovery.js';
+import { playIntro } from './intro.js';
+import { setupLobby } from './lobby.js';
 import { update } from './hud.js';
 import { commit, onSquare, hint, newGame, resign, offerDraw, onPeerMessage, runCmd } from './play.js';
 import { renderLadderInfo } from './ladder-ui.js';
@@ -16,28 +19,46 @@ import './puzzle-mode.js';
 import './replay.js';
 import './pgn-review.js';
 import './emotes.js';
-import { g, $, heard, sideName, canHumanMove, saveSettings } from './state.js';
+import './analysis-board.js';
+import './opening-mode.js';
+import './drill-mode.js';
+import { blindCmds } from './blindfold-ui.js';
+import { onlineOpened, onlineClosed } from './online-game.js';
+import { g, $, heard, canHumanMove, saveSettings } from './state.js';
 
 const { settings } = g;
 
-g.online = setupOnline({
-  onOpen(color) {
-    settings.mode = 'online';
-    $('settings').close();
-    newGame(false); // both sides reset locally; broadcasting here would race the first move
-    heard(`Connected. You play ${sideName(color)}.`);
-  },
-  onClose() { update(); heard('Opponent disconnected.'); },
-  onMessage: onPeerMessage,
-});
+g.online = setupOnline({ onOpen: onlineOpened, onClose: onlineClosed, onMessage: onPeerMessage });
+Object.assign(runCmd, blindCmds); // "where is my queen", "what's on e4", "peek"
 
 let audioUnlocked = false; // autoplay policy: sound may only start after a user gesture
+const GPU_RELOAD_KEY = 'checkmate.gpuReloadAt';
+let gpuFailed = false; // 3D gave up for this page: stay on the 2D board without touching the saved setting
+function onContextLost() {
+  const lastReloadAt = Number(sessionStorage.getItem(GPU_RELOAD_KEY) ?? NaN);
+  const action = gpuRecovery({ mode: settings.mode, lastReloadAt, now: Date.now() });
+  console.warn(`[checkmate] WebGL context lost; recovering with: ${action}`);
+  if (action === 'reload') {
+    sessionStorage.setItem(GPU_RELOAD_KEY, String(Date.now()));
+    location.reload(); // the unfinished game is in localStorage (hud.js) and resumes on load
+    return;
+  }
+  gpuFailed = true;
+  heard('The graphics driver reset twice, so this window switched to the 2D board. Reopen the window to try 3D again.');
+  g.board3d?.stop();
+  g.board3d = null;
+  applyLook();
+  update();
+}
 function applyLook() {
   document.body.dataset.scene = settings.scene;
-  if (settings.tilt && !g.board3d) {
-    try { g.board3d = createBoard3D($('board3d'), onSquare, () => { $('hint').hidden = true; }); } catch (err) {
+  if (settings.tilt && !g.board3d && !gpuFailed) {
+    try { g.board3d = createBoard3D($('board3d'), onSquare, () => { $('hint').hidden = true; }, onContextLost); } catch (err) {
+      // not saved: right after a GPU crash WebGL can be briefly unavailable, and turning 3D off for good would
+      // leave every later window on the 2D board. The next window tries 3D again.
       console.warn('[checkmate] WebGL unavailable, using the 2D board:', err);
-      settings.tilt = false;
+      gpuFailed = true;
+      heard('3D graphics are unavailable right now, so this window uses the 2D board. Reopen the window to try 3D again.');
     }
   }
   g.board3d?.setScene(settings.scene);
@@ -89,3 +110,13 @@ applyLook();
 const resumed = loadGame(localStorage, settings);
 newGame(true, resumed);
 if (resumed) heard('Welcome back. Your last game is restored.');
+const lobby = setupLobby({
+  start(patch) {
+    Object.assign(settings, patch);
+    g.online.disconnect();
+    saveSettings();
+    applyLook();
+    newGame();
+  },
+});
+playIntro(settings.tilt ? g.board3d : null, () => { if (!resumed) lobby.open(); }); // a restored game goes straight back to its board

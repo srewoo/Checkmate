@@ -2,6 +2,7 @@
 // Daily (one a day, with a streak) and Puzzle Rush (3 minutes, 3 strikes, getting harder). The opponent's moves are played from the puzzle's solution; the player's are judged.
 import { daily, near, judge, fromUci, rushRating } from './puzzles.js';
 import { expected } from './ladder.js';
+import { store } from './cloud.js';
 import { toast } from './toast.js';
 import { focusSkill } from './trainer.js';
 import { showResult } from './dialogs.js';
@@ -15,10 +16,10 @@ const STRIKES = 3;
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD in local time
 
 function loadStats() {
-  try { return { rating: 1000, solved: 0, bestRush: 0, dailyDate: null, dailyStreak: 0, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return { rating: 1000, solved: 0, bestRush: 0, dailyDate: null, dailyStreak: 0 }; }
+  try { return { rating: 1000, solved: 0, bestRush: 0, dailyDate: null, dailyStreak: 0, ...JSON.parse(store.getItem(KEY)) }; } catch { return { rating: 1000, solved: 0, bestRush: 0, dailyDate: null, dailyStreak: 0 }; }
 }
 const stats = loadStats();
-const saveStats = () => { try { localStorage.setItem(KEY, JSON.stringify(stats)); } catch { /* not persisted */ } };
+const saveStats = () => { try { store.setItem(KEY, JSON.stringify(stats)); } catch { /* not persisted */ } };
 export const puzzleStats = () => stats;
 
 let cur = null; // {p, ply, failed, hints}

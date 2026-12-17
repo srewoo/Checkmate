@@ -4,7 +4,7 @@ export function createVoice({ onFinal, onInterim, onState, onError }) {
   const SR = self.SpeechRecognition || self.webkitSpeechRecognition;
   if (!SR) return null;
   const rec = new SR();
-  rec.lang = navigator.language || 'en-US';
+  rec.lang = 'en-US'; // parse.js understands English chess words only; a French recogniser would hand it French
   rec.continuous = true;
   rec.interimResults = true;
   rec.maxAlternatives = 4;
@@ -40,5 +40,7 @@ export function createVoice({ onFinal, onInterim, onState, onError }) {
 
 export function speak(text) {
   speechSynthesis.cancel();
-  speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-US'; // the phrases are English, so an English voice reads them
+  speechSynthesis.speak(u);
 }

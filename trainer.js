@@ -1,10 +1,11 @@
 // The weakness trainer's state: the skill profile in localStorage, fed by puzzle results here and by game analysis
 // (replay.js calls recordTags). The settings dialog lists the skills, and "Weak spots" puzzles train the weakest.
 import { SKILLS, loadProfile, saveProfile, recordGame, recordPuzzle, ranked, weakest } from './skills.js';
+import { store } from './cloud.js';
 import { $, on } from './state.js';
 
-let profile = loadProfile(localStorage);
-const set = (p) => { profile = p; saveProfile(localStorage, p); };
+let profile = loadProfile(store);
+const set = (p) => { profile = p; saveProfile(store, p); };
 
 /** The skill to train ({skill, label, themes, tip}), or null before any game or puzzle has measured one. */
 export function focusSkill() {

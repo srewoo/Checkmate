@@ -2,9 +2,9 @@
 // possible while (a) the board, captured rows, table label and clock stay clear of the HUD, and (b) the far table
 // edge sits low enough that the room shows above it.
 import * as THREE from './vendor/three.module.min.js';
+import { TABLE_Y as TABLE } from './scene3d.js';
 
 const PITCH = 0.72; // about 41 degrees above the table
-const TABLE = -0.15;
 const ROOM_LINE = 0.45; // NDC y the far table edge must stay under: the ~27% of the frame above it shows the room
 
 const vecs = (pts) => pts.map(([x, y, z]) => new THREE.Vector3(x, y, z));
@@ -15,7 +15,7 @@ function mustSee(s, portrait) {
   for (const x of [-4, 4]) for (const z of [-6.6, 6.6]) pts.push([x, TABLE, z]); // captured rows
   if (portrait) return vecs(pts);
   for (const x of [-2.4, 2.4]) pts.push([x, TABLE, 7.6 * s]); // status label at the player's edge
-  pts.push([8.4, 1.1, 0.9], [8.4, 1.1, -0.9], [8.4, TABLE, 0.9], [8.4, TABLE, -0.9]); // chess clock, turned towards the seat
+  pts.push([9.05, TABLE + 1.1, 0.9], [9.05, TABLE + 1.1, -0.9], [9.05, TABLE, 0.9], [9.05, TABLE, -0.9]); // chess clock, turned towards the seat
   return vecs(pts);
 }
 const farEdge = (s) => vecs([[-9.6, TABLE, -9.6 * s], [0, TABLE, -9.6 * s], [9.6, TABLE, -9.6 * s]]);

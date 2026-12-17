@@ -10,6 +10,8 @@
   <div class="scene" aria-hidden="true"><span class="s1"></span><span class="s2"></span><span class="s3"></span></div>
   <div id="emoteLayer" class="emote-layer" aria-hidden="true"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="intro" class="intro" aria-hidden="true" hidden><h2>Checkmate</h2><p>Voice chess</p></div>
+  <div class="cinema-bars" aria-hidden="true"><span></span><span></span></div>
   <div id="board3d" class="board3d" aria-label="3D chess board. Drag to look around, scroll to zoom, double-click to reset the view." hidden></div>
 
   <main class="app">
@@ -17,6 +19,7 @@
       <h1>Checkmate</h1>
       <p id="status" aria-live="polite">White to move</p>
       <p id="clocks" class="clocks" role="timer" aria-label="Chess clock" hidden><span data-c="w"></span><span data-c="b"></span></p>
+      <button id="menuBtn">Menu</button>
       <button id="settingsBtn" class="icon" aria-label="Settings">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
@@ -46,9 +49,12 @@
         <button id="newGame">New game</button>
         <button id="draw">Offer draw</button>
         <button id="resign">Resign</button>
+        <button id="peek" hidden>Peek</button>
       </div>
       <div id="emotes" class="emotes" hidden></div>
       <p id="material" class="material" aria-live="polite"></p>
+      <p id="opening" class="opening"></p>
+      <ol id="lines" class="lines" aria-label="Stockfish lines" aria-live="polite" hidden></ol>
       <ol id="moves" class="moves" aria-label="Move list"></ol>
     </section>
   </main>
@@ -62,7 +68,20 @@
         <label><input type="radio" name="mode" value="ai"><span>vs Computer</span></label>
         <label><input type="radio" name="mode" value="online"><span>Online · 2 extension users</span></label>
         <label><input type="radio" name="mode" value="puzzle"><span>Puzzles</span></label>
+        <label><input type="radio" name="mode" value="opening"><span>Opening trainer</span></label>
+        <label><input type="radio" name="mode" value="drill"><span>Endgame drills</span></label>
+        <label><input type="radio" name="mode" value="analysis"><span>Analysis board</span></label>
       </fieldset>
+
+      <div id="openingOpts" class="group">
+        <label for="openingSel" class="hint">Line to learn. The computer answers from the book; a wrong move is taken back with the book move shown. When the line ends, Stockfish plays on.</label>
+        <select id="openingSel" name="opening"></select>
+      </div>
+
+      <div id="drillOpts" class="group">
+        <label for="drillSel" class="hint">Endgame against full-strength Stockfish. "Win it" means checkmate; "hold it" means a draw or 25 moves without losing.</label>
+        <select id="drillSel" name="drill"></select>
+      </div>
 
       <fieldset id="puzzleOpts" class="seg"><legend>Puzzles</legend>
         <label><input type="radio" name="pz" value="rush" checked><span>Puzzle Rush · 3 min</span></label>
@@ -77,6 +96,7 @@
         <label><input type="radio" name="clock" value="5+0"><span>5 min</span></label>
         <label><input type="radio" name="clock" value="10+0" checked><span>10 min</span></label>
         <label><input type="radio" name="clock" value="15+10"><span>15 + 10</span></label>
+        <p id="clockOnline" class="hint" hidden>Online, the host's choice is used by both players.</p>
       </fieldset>
 
       <div id="aiOpts" class="group">
@@ -122,6 +142,14 @@
           <button type="button" data-copy="reply">Copy reply</button>
         </div>
         <p id="netStatus" class="hint" aria-live="polite"></p>
+        <p class="hint">Disconnected mid-game? The same player hosts again and you swap new codes: the game and clocks carry on.</p>
+        <details class="turnbox">
+          <summary>Strict network? Add a TURN relay</summary>
+          <p class="hint">Some office and mobile networks block direct connections. If you run or rent a TURN server, enter it here (both players can, or just one). Kept on this device only.</p>
+          <label>TURN address<input id="turnUrl" type="text" placeholder="turn:turn.example.com:3478" spellcheck="false" autocomplete="off" maxlength="200"></label>
+          <label>Username<input id="turnUser" type="text" autocomplete="off" maxlength="200"></label>
+          <label>Password<input id="turnPass" type="password" autocomplete="off" maxlength="200"></label>
+        </details>
       </div>
 
       <fieldset class="seg scenes"><legend>Background</legend>
@@ -145,11 +173,19 @@
         <label><input type="checkbox" name="sfx" checked> Move sounds</label>
         <label><input type="checkbox" name="react" checked> Move reactions vs computer</label>
         <label><input type="checkbox" name="evalBar"> Evaluation bar vs computer</label>
+        <label><input type="checkbox" name="blind"> Blindfold: hide the pieces (ask “where is my queen?”, “what's on e4?”, or say “peek”)</label>
       </fieldset>
 
       <details class="pgnbox">
         <summary>Review your own game (PGN)</summary>
-        <p class="hint">Paste a game from anywhere (Lichess, Chess.com, a scoresheet typed up). It gets the same accuracy check and coach card, and counts towards your skills.</p>
+        <p class="hint">Paste a game from anywhere (Lichess, Chess.com, a scoresheet typed up), or fetch your recent games. It gets the same accuracy check and coach card, and counts towards your skills.</p>
+        <div class="row fetchrow">
+          <label for="importUser" class="hint">Username</label>
+          <input id="importUser" type="text" maxlength="30" spellcheck="false" autocomplete="off" placeholder="your username">
+          <select id="importSite" aria-label="Site"><option value="lichess">Lichess</option><option value="chesscom">Chess.com</option></select>
+          <button type="button" id="importBtn">Fetch games</button>
+        </div>
+        <ul id="importList" class="importlist" aria-live="polite"></ul>
         <label for="pgnIn" class="hint">PGN</label>
         <textarea id="pgnIn" rows="4" maxlength="100000" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 …"></textarea>
         <fieldset class="seg"><legend>I played</legend>
@@ -193,6 +229,17 @@
     </form>
   </dialog>
 
+  <dialog id="lobby" class="lobby" aria-labelledby="lobbyTitle">
+    <div class="lobby-in">
+      <header>
+        <h2 id="lobbyTitle">What shall we play?</h2>
+        <p id="lobbyStreak" class="hint"></p>
+      </header>
+      <div id="lobbyGrid" class="lobby-grid"></div>
+      <footer class="row end"><button type="button" id="lobbyClose" class="ghost">Keep this board</button></footer>
+    </div>
+  </dialog>
+
   <dialog id="promo" class="promo" aria-labelledby="promoTitle">
     <form method="dialog">
       <h2 id="promoTitle">Promote pawn to</h2>
@@ -214,6 +261,7 @@
       <div id="resultSummary" class="summary" aria-live="polite"></div>
       <footer class="row end">
         <button type="button" id="replayBtn" hidden>Watch replay</button>
+        <button type="button" id="analyseBtn" hidden>Analyse</button>
         <button type="button" id="copyPgn">Copy PGN</button>
         <button value="close" class="ghost">Close</button>
         <button value="rematch" class="primary">Rematch</button>
@@ -221,6 +269,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="game.js"></script>
+  <script type="module" src="boot.js"></script>
 </body>
 </html>

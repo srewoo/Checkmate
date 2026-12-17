@@ -62,5 +62,10 @@ export function createClock(control, now = () => performance.now(), resume = nul
       since = history.length ? now() : null;
     },
     stop() { if (since !== null) freeze(); },
+    /** Online: trust the mover's own reading of their clock (sent with the move) over our latency-skewed one. */
+    set(color, ms) {
+      if (flagged || !Number.isFinite(ms)) return;
+      left[color] = Math.max(0, Math.min(ms, control.base + 3600000));
+    },
   };
 }

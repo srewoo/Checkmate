@@ -41,8 +41,8 @@ test('a style never picks a move far worse than the engine choice', () => {
 });
 
 test('parseInfo reads MultiPV lines; goCommands sets MultiPV', () => {
-  assert.deepEqual(parseInfo('info depth 9 seldepth 12 multipv 2 score cp -14 nodes 900 nps 1 pv d2d4 d7d5'), { multipv: 2, score: -14, uci: 'd2d4' });
-  assert.deepEqual(parseInfo('info depth 5 score mate 3 nodes 1 pv a1a8'), { multipv: 1, score: 100000, uci: 'a1a8' });
+  assert.deepEqual(parseInfo('info depth 9 seldepth 12 multipv 2 score cp -14 nodes 900 nps 1 pv d2d4 d7d5'), { multipv: 2, score: -14, uci: 'd2d4', pv: ['d2d4', 'd7d5'] });
+  assert.deepEqual(parseInfo('info depth 5 score mate 3 nodes 1 pv a1a8'), { multipv: 1, score: 100000, uci: 'a1a8', pv: ['a1a8'] });
   assert.equal(parseInfo('info string hi'), null);
   assert.ok(goCommands(START, 'medium', undefined, 4).includes('setoption name MultiPV value 4'));
   assert.ok(goCommands(START, 'medium').includes('setoption name MultiPV value 1'));

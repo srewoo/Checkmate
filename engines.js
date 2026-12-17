@@ -19,6 +19,9 @@ export const search = (msg) => new Promise((resolve) => {
 /** Stockfish's score for the side to move (centipawns), or null if Stockfish is unavailable. */
 export const evaluate = (fen, movetime) => stockfish.evaluate(fen, movetime).catch(() => null);
 
+/** Top lines for the analysis board, or null if Stockfish is unavailable. */
+export const analyseLines = (fen, multipv, movetime) => stockfish.lines(fen, multipv, movetime).catch(() => null);
+
 const uciOf = (m) => m.from + m.to + (m.promotion ?? '');
 const fromUci = (u) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
 

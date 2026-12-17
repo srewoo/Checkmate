@@ -31,15 +31,44 @@ const KNIGHT_HEAD = [
   [-0.07, 0.99], [-0.18, 0.93], [-0.26, 0.81], [-0.3, 0.66], [-0.3, 0.5], [-0.27, 0.38],
 ];
 
-/** Extruded head, thinner towards the muzzle so it reads as a horse rather than a slab. */
+/** Several geometries as one (positions, normals, uvs), so the carved details cost no extra draw calls. */
+function merge(geos) {
+  const flat = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+  const out = new THREE.BufferGeometry();
+  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+    const arr = new Float32Array(flat.reduce((n, g) => n + g.attributes[name].count * size, 0));
+    let at = 0;
+    for (const g of flat) { arr.set(g.attributes[name].array, at); at += g.attributes[name].array.length; }
+    out.setAttribute(name, new THREE.BufferAttribute(arr, size));
+  }
+  return out;
+}
+
+// the back of the neck, poll to withers: the mane's ridges sit along it
+const MANE = [[-0.04, 1.03], [-0.13, 0.96], [-0.22, 0.87], [-0.28, 0.74], [-0.3, 0.58], [-0.285, 0.44]];
+
+/** Carved head: an extruded silhouette thinned towards the muzzle, a ridged mane down the neck, and two eyes. */
 function knightHead() {
   const shape = new THREE.Shape(KNIGHT_HEAD.map(([x, y]) => V(x, y)));
-  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.05, bevelSegments: 6, curveSegments: 6 });
-  g.translate(0, 0, -0.1);
-  const p = g.attributes.position;
+  const head = new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.05, bevelSegments: 6, curveSegments: 6 });
+  head.translate(0, 0, -0.1);
+  const p = head.attributes.position;
   for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * (1 - 0.45 * THREE.MathUtils.clamp((p.getX(i) + 0.05) / 0.5, 0, 1)));
-  g.computeVertexNormals();
-  return g;
+  head.computeVertexNormals();
+  const parts = [head];
+  for (let i = 0; i < MANE.length - 1; i++) { // two ridges per stretch of neck, each a rounded wedge standing proud of it
+    const [x0, y0] = MANE[i];
+    const [x1, y1] = MANE[i + 1];
+    const along = Math.atan2(y1 - y0, x1 - x0);
+    for (const t of [0.25, 0.75]) {
+      const ridge = new THREE.CylinderGeometry(0.05, 0.062, 0.2, 10, 1).rotateX(Math.PI / 2); // lying across the neck
+      ridge.scale(0.7, 1, 1).rotateZ(along + Math.PI / 2);
+      ridge.translate(x0 + (x1 - x0) * t - Math.sin(along) * -0.045, y0 + (y1 - y0) * t + Math.cos(along) * -0.045, 0);
+      parts.push(ridge);
+    }
+  }
+  for (const z of [-0.105, 0.105]) parts.push(new THREE.SphereGeometry(0.032, 12, 8).translate(0.19, 0.84, z)); // eyes
+  return merge(parts);
 }
 
 const geoCache = new Map();

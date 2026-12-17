@@ -1,7 +1,7 @@
 // WebGL board: room + table, board, pieces, captured-piece rows, turn label, orbit camera, click/keyboard-to-square.
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { createRenderer, environment } from './renderer3d.js';
+import { createRenderer, environment, pixelRatioFor } from './renderer3d.js';
 import { makePiece, setGlow, glowMaterials, pieceMaterials } from './pieces3d.js';
 import { FILES, TOP, at, COLORS, buildSquares } from './squares3d.js';
 import { createInput } from './input3d.js';
@@ -12,6 +12,7 @@ import { createMotion, calm, ease } from './motion3d.js';
 import { createFx } from './fx3d.js';
 import { createClock } from './clock3d.js';
 import { fitView } from './camera3d.js';
+import { createCinema } from './cinema3d.js';
 
 const START = { p: 8, n: 2, b: 2, r: 2, q: 1, k: 1 };
 const onBoardXZ = (p) => Math.abs(p.x) < 4.7 && Math.abs(p.z) < 4.7;
@@ -22,8 +23,10 @@ function graveSpot(color, i) {
   return new THREE.Vector3(((i % 8) - 3.5) * side, TABLE_Y, side * (5.55 + Math.floor(i / 8) * 0.8));
 }
 
-export function createBoard3D(container, onSquare, onOrbit) {
+export function createBoard3D(container, onSquare, onOrbit, onContextLost) {
   const renderer = createRenderer(container);
+  let maxRatio = renderer.getPixelRatio(); // supersampling target; the frame-time probe may lower it
+  renderer.domElement.addEventListener('webglcontextlost', () => onContextLost?.());
   const scene = new THREE.Scene();
   const envMap = environment(renderer);
   // Only lacquered/varnished (physical) materials reflect the studio; the rooms keep their own light.
@@ -59,7 +62,7 @@ export function createBoard3D(container, onSquare, onOrbit) {
   function setScene(name) {
     if (name === roomName) return;
     roomName = name;
-    if (room) { scene.remove(room.group); disposeTree(room.group); }
+    if (room) { scene.remove(room.group); disposeTree(room.group); if (room.background?.isTexture) room.background.dispose(); } // the sky gradient is a texture too
     room = buildRoom(name);
     scene.add(room.group);
     scene.background = room.background;
@@ -75,12 +78,13 @@ export function createBoard3D(container, onSquare, onOrbit) {
 
   const { tiles, tileMats, overlays, dots, rings, hover } = buildSquares(scene);
   const clock = createClock();
-  clock.group.position.set(6.3, TABLE_Y, 0); // beside the board, between the two seats
+  clock.group.position.set(7.2, TABLE_Y, 0); // beside the chest board (half-width 5.02) with a clear gap, between the two seats
   scene.add(clock.group);
   lacquer(scene);
-  const setTheme = createThemes({ pieces: pieceMaterials(), glows: glowMaterials(), tiles: tileMats, frame: [boardFrame.material[0], boardFrame.material[2]], coordinates });
+  const setTheme = createThemes({ pieces: pieceMaterials(), glows: glowMaterials(), tiles: tileMats, frame: boardFrame.userData.materials, coordinates });
   const motion = createMotion();
   const fx = createFx(scene);
+  const cinema = createCinema({ camera, controls, scene, fx, home: () => homeCamera(true) });
   const take = (list, pred, fromEnd = false) => {
     const i = fromEnd ? list.findLastIndex(pred) : list.findIndex(pred);
     return i < 0 ? null : list.splice(i, 1)[0];
@@ -157,7 +161,7 @@ export function createBoard3D(container, onSquare, onOrbit) {
   let glowing = null;
   let toppled = null;
   let lastFen = null;
-  function showOutcome(chess, checkSq) {
+  function showOutcome(chess, checkSq, mover) {
     const fen = chess.fen();
     const fresh = fen !== lastFen;
     lastFen = fen;
@@ -168,8 +172,10 @@ export function createBoard3D(container, onSquare, onOrbit) {
     if (!chess.isCheckmate()) { motion.nudge(0.03); return; }
     // cinematic: the camera glides in towards the fallen king, keeping its angle, then the player can orbit as usual
     const kp = at(checkSq);
-    const back = camera.position.clone().sub(controls.target).normalize().multiplyScalar(10);
-    camTween = { from: camera.position.clone(), to: kp.clone().add(back), fromT: controls.target.clone(), target: kp.clone(), t0: performance.now() + 300, dur: 1600 };
+    if (!cinema.checkmate(kp, mover && mover !== checkSq ? at(mover) : null)) { // reduced motion: a plain glide towards the king instead of the low close-up
+      const back = camera.position.clone().sub(controls.target).normalize().multiplyScalar(10);
+      camTween = { from: camera.position.clone(), to: kp.clone().add(back), fromT: controls.target.clone(), target: kp.clone(), t0: performance.now() + 300, dur: 1600 };
+    }
     toppled = king;
     motion.pose(king, { rz: Math.random() < 0.5 ? 1.67 : -1.67, y: 0.37 }, { dur: 1.1, delay: 0.5 });
     const winner = chess.turn() === 'w' ? 'b' : 'w';
@@ -197,11 +203,13 @@ export function createBoard3D(container, onSquare, onOrbit) {
   function resize() {
     const { clientWidth: w, clientHeight: h } = container;
     if (!w || !h) return;
+    renderer.setPixelRatio(pixelRatioFor(w, h, maxRatio)); // capped for big windows, see PIXEL_BUDGET
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
-  new ResizeObserver(() => { resize(); homeCamera(false); }).observe(container);
+  const sizer = new ResizeObserver(() => { resize(); homeCamera(false); });
+  sizer.observe(container);
 
   // ---- input: click = press without drag; hover lifts what you can pick; arrow keys + Enter drive a cursor ----
   let ui = { turn: 'w', selected: undefined, targets: new Map(), chess: null };
@@ -223,12 +231,14 @@ export function createBoard3D(container, onSquare, onOrbit) {
     perf.n++;
     if (perf.n === 30) perf.t0 = now;
     if (perf.n !== 90) return;
-    if ((now - perf.t0) / 60 > 20 && renderer.getPixelRatio() > devicePixelRatio) {
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    if ((now - perf.t0) / 60 > 20 && maxRatio > devicePixelRatio) {
+      maxRatio = Math.min(devicePixelRatio, 2);
       resize();
     }
   }
+  let stopped = false;
   function frame(now) {
+    if (stopped) return;
     if (perf.n < 90) probe(now);
     input.tick();
     motion.tick(now);
@@ -236,6 +246,7 @@ export function createBoard3D(container, onSquare, onOrbit) {
     room?.tick?.(now);
     clock.tick(calm());
     for (const g of pieces.values()) {
+      if (g.userData.intro) continue; // the intro knight is flown by cinema3d
       const sq = g.userData.sq;
       const lift = sq === ui.selected ? 0.2 : sq === input.hovered() && input.actionable(sq) ? 0.08 : 0;
       motion.stepPiece(g, lift, onBoardXZ(g.position) ? TOP : TABLE_Y);
@@ -243,7 +254,8 @@ export function createBoard3D(container, onSquare, onOrbit) {
     for (const g of grave) motion.stepPiece(g, 0, onBoardXZ(g.position) ? TOP : TABLE_Y);
     const pulse = calm() ? 0.6 : 0.45 + 0.4 * Math.sin(now * 0.006);
     for (const m of Object.values(glowMaterials())) m.emissiveIntensity = pulse;
-    if (camTween) {
+    if (cinema.tick(now)) camTween = null;
+    else if (camTween) {
       const k = Math.max(0, Math.min(1, (now - camTween.t0) / (camTween.dur ?? 800)));
       camera.position.lerpVectors(camTween.from, camTween.to, ease(k));
       controls.target.lerpVectors(camTween.fromT, camTween.target, ease(k));
@@ -259,11 +271,28 @@ export function createBoard3D(container, onSquare, onOrbit) {
   requestAnimationFrame(frame);
 
   return {
+    /** Stop rendering and drop the canvas and its GPU memory (after a lost context, before falling back to 2D). */
+    stop() {
+      stopped = true;
+      sizer.disconnect();
+      controls.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
     setScene,
     /** 'wood' (default) | 'marble' | 'glass' | 'metal': swaps board and piece materials in place. */
     setTheme,
     /** Glide back to the seat (new game, end of a replay). */
-    home: () => homeCamera(true),
+    home: () => { cinema.skip(); homeCamera(true); },
+    /** Opening shot: sweep in to the seat; the white knight leaps if it's still on g1. */
+    intro() {
+      homeCamera(false);
+      const knight = pieces.get('g1');
+      cinema.intro({ to: camera.position.clone(), target: controls.target.clone(), knight: knight?.userData.key === 'wn' ? knight : null, rest: at('g1') });
+    },
+    skipShot: () => cinema.skip(),
+    /** ms the result card should wait for the checkmate shot (0 when there's none). */
+    cardDelay: () => cinema.cardDelay(),
     /** Move-quality reaction on square `sq`: 'great' sparkles, 'blunder' puffs dust and shakes the table. */
     react(kind, sq) {
       if (kind === 'great') fx.sparkle(at(sq));
@@ -287,7 +316,8 @@ export function createBoard3D(container, onSquare, onOrbit) {
         rings.get(sq).visible = view.targets.get(sq) === true;
       }
       syncPieces(chess, view.last);
-      showOutcome(chess, checkSq);
+      for (const p of [...pieces.values(), ...grave]) p.visible = !view.blind; // blindfold: board only
+      showOutcome(chess, checkSq, view.last?.to);
       const bal = materialBalance(chess);
       const row = bal > 0 ? 'b' : 'w'; // white ahead: the row of black pieces white has taken
       const spot = graveSpot(row, graveCount[row]);

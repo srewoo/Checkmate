@@ -24,12 +24,13 @@ export function parseScore(line) {
   return m[1] === 'cp' ? +m[2] : Math.sign(+m[2] || -1) * 100000;
 }
 
-/** "info ... multipv 2 score cp -14 ... pv d2d4 ..." -> {multipv, score, uci}; null for lines without a pv. */
+/** "info ... multipv 2 score cp -14 ... pv d2d4 g8f6 ..." -> {multipv, score, uci, pv: [uci...]}; null without a pv. */
 export function parseInfo(line) {
   const score = parseScore(line);
-  const pv = / pv ([a-h][1-8][a-h][1-8][qrbn]?)/.exec(line);
+  const pv = / pv ((?:[a-h][1-8][a-h][1-8][qrbn]?\s*)+)/.exec(line);
   if (score === null || !pv) return null;
-  return { multipv: +(/ multipv (\d+)/.exec(line)?.[1] ?? 1), score, uci: pv[1] };
+  const moves = pv[1].trim().split(/\s+/);
+  return { multipv: +(/ multipv (\d+)/.exec(line)?.[1] ?? 1), score, uci: moves[0], pv: moves };
 }
 
 /** "bestmove e7e8q ponder ..." -> {from, to, promotion}; null when there is no legal move. */
@@ -64,7 +65,7 @@ export function createStockfish(url) {
       lines = new Map();
       for (const c of cmds) worker.postMessage(c);
       const move = parseBestMove(await until('bestmove', 15000));
-      return { move, score, lines: [...lines.values()].map(({ uci, score: s }) => ({ uci, score: s })) };
+      return { move, score, lines: [...lines.values()].sort((a, b) => a.multipv - b.multipv).map(({ uci, score: s, pv }) => ({ uci, score: s, pv })) };
     });
     queue = run.catch(() => {}); // ponytail: searches run one at a time; the game asks once per move
     return run;
@@ -74,6 +75,8 @@ export function createStockfish(url) {
     bestMove: async (fen, level) => (await go(goCommands(fen, level))).move,
     /** {move, lines}: the strength-limited choice plus up to 4 candidate lines [{uci, score}] to choose a style from. */
     candidates: async (fen, level) => go(goCommands(fen, level, undefined, 4)),
+    /** Analysis board: the top `multipv` full-strength lines [{uci, score, pv}], best first. */
+    lines: async (fen, multipv = 3, movetime = 900) => (await go(goCommands(fen, 'master', movetime, multipv))).lines,
     /** Full-strength score in centipawns for the side to move. */
     evaluate: async (fen, movetime = 400) => (await go(goCommands(fen, 'master', movetime))).score,
   };

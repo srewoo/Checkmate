@@ -272,3 +272,35 @@ textarea { width: 100%; resize: vertical; padding: 8px; border-radius: 8px; bord
 .trophies li.got { opacity: 1; }
 .trophies li.got::before { content: "🏆 "; }
 .trophies li b { color: var(--ink); }
+
+/* ---- opening name, analysis lines, blindfold peek, game import, TURN, drill/opening pickers ---- */
+.opening { margin: 0; font-size: 12.5px; color: var(--muted); font-style: italic; }
+.opening:empty { display: none; }
+.panel.min :is(.opening, .lines) { display: none; }
+.lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.lines[hidden] { display: none; }
+.lines button { width: 100%; text-align: left; padding: 6px 8px; font-variant-numeric: tabular-nums; font-family: ui-monospace, 'JetBrains Mono', Menlo, monospace; font-size: 12px; line-height: 1.4; }
+.lines b { display: inline-block; min-width: 5.5ch; margin-right: 6px; }
+.group select, .fetchrow select, .fetchrow input, .turnbox input { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.25); color: inherit; }
+.fetchrow { align-items: center; }
+.fetchrow input { flex: 1 1 12ch; min-width: 0; }
+.importlist { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-height: 180px; overflow: auto; }
+.importlist:empty { display: none; }
+.importlist button { width: 100%; text-align: left; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.turnbox { display: grid; gap: 8px; }
+.turnbox label { display: grid; gap: 4px; color: var(--muted); }
+
+/* ---- home screen: one wide primary card, the rest two-up ---- */
+.lobby { width: min(560px, calc(100vw - 32px)); }
+.lobby-in { display: grid; gap: 14px; padding: 20px; }
+.lobby header { display: grid; gap: 4px; }
+.lobby header p { margin: 0; font-variant-numeric: tabular-nums; }
+.lobby-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.card { display: grid; gap: 3px; align-content: start; text-align: left; padding: 12px 14px; min-height: 68px; border-radius: 12px; }
+.card b { font: 600 15px/1.25 var(--serif); letter-spacing: 0.01em; }
+.card span { font-size: 12.5px; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; }
+.card.big { grid-column: 1 / -1; padding: 16px; background: var(--amber); color: #2a1606; border-color: transparent; }
+.card.big b { font-size: 19px; }
+.card.big span { color: #4a2c10; }
+.card.big:hover:not(:disabled) { background: #eeb46c; }
+@media (max-width: 420px) { .lobby-grid { grid-template-columns: 1fr; } }
