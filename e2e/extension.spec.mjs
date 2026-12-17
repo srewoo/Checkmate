@@ -69,14 +69,16 @@ test('settings dialog shows the new modes and their pickers', async ({ openGame,
 });
 
 test('backend-free: a 3D game with intro and moves makes no network requests', async ({ context, page, extensionId }) => {
+  test.slow(); // 3D: software rendering on CI
+  await page.setViewportSize({ width: 560, height: 860 }); // the real popup size, and cheaper frames
   const outside = [];
   context.on('request', (r) => { if (!r.url().startsWith(`chrome-extension://${extensionId}/`)) outside.push(r.url()); });
   await page.goto(`chrome-extension://${extensionId}/game.html`);
   await page.evaluate(() => { localStorage.setItem('checkmate.settings', JSON.stringify({ tilt: true, speak: false, ambient: false, sfx: false, mode: 'ai', level: 'easy' })); sessionStorage.clear(); });
   await page.reload();
-  await page.locator('#board3d canvas').waitFor();
-  await expect(page.locator('#intro')).toBeVisible(); // a fresh session: the intro plays, then the home screen opens
-  await expect(page.locator('#lobby')).toBeVisible({ timeout: 8000 });
+  await page.locator('#board3d canvas').waitFor({ timeout: 30000 });
+  // a fresh session: the intro plays, then the home screen opens (on a slow CI renderer the intro may be over already)
+  await expect(page.locator('#lobby')).toBeVisible({ timeout: 30000 });
   await page.locator('#lobbyClose').click();
   await page.locator('#board3d').focus();
   for (const k of ['Enter', 'ArrowUp', 'ArrowUp', 'Enter']) await page.keyboard.press(k); // e2-e4: focus puts the cursor on e2
@@ -95,6 +97,8 @@ test('home screen: Menu lists the modes and a card starts that mode', async ({ o
 });
 
 test('settings saved with 3D off by an older build open on the 3D board', async ({ page, extensionId }) => {
+  test.slow();
+  await page.setViewportSize({ width: 560, height: 860 });
   await page.goto(`chrome-extension://${extensionId}/game.html`);
   await page.evaluate(() => { localStorage.setItem('checkmate.settings', JSON.stringify({ tilt: false, mode: 'local', speak: false, sfx: false, ambient: false })); sessionStorage.setItem('checkmate.introShown', '1'); });
   await page.reload();

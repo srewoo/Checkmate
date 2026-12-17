@@ -6,5 +6,7 @@ export default defineConfig({
   timeout: 60000,
   workers: 1, // one persistent browser profile at a time
   reporter: process.env.CI ? 'github' : 'list',
-  use: { actionTimeout: 10000 },
+  // CI runners have no GPU: WebGL runs in software (SwiftShader) and 3D frames are slow, so actions wait longer there
+  use: { actionTimeout: process.env.CI ? 30000 : 10000 },
+  expect: { timeout: process.env.CI ? 20000 : 5000 },
 });

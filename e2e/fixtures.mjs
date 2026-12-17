@@ -14,6 +14,7 @@ export const test = base.extend({
         `--disable-extensions-except=${root}`, `--load-extension=${root}`,
         // headless can't resolve the mDNS names WebRTC uses to hide local IPs, so two windows couldn't find each other
         '--disable-features=WebRtcHideLocalIpsWithMdns',
+        ...(process.env.SOFTWARE_GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), // CI runners have no GPU
       ],
     });
     await use(context);
