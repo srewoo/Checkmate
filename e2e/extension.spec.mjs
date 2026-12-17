@@ -93,3 +93,12 @@ test('home screen: Menu lists the modes and a card starts that mode', async ({ o
   await expect(page.locator('#lobby')).not.toBeVisible();
   await expect(pieces(page)).toHaveCount(3);
 });
+
+test('settings saved with 3D off by an older build open on the 3D board', async ({ page, extensionId }) => {
+  await page.goto(`chrome-extension://${extensionId}/game.html`);
+  await page.evaluate(() => { localStorage.setItem('checkmate.settings', JSON.stringify({ tilt: false, mode: 'local', speak: false, sfx: false, ambient: false })); sessionStorage.setItem('checkmate.introShown', '1'); });
+  await page.reload();
+  await expect(page.locator('#board3d canvas')).toBeVisible();
+  await page.locator('#settingsBtn').click();
+  await expect(page.locator('#settingsForm input[name="tilt"]')).toBeChecked();
+});

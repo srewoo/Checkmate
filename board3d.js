@@ -1,7 +1,7 @@
 // WebGL board: room + table, board, pieces, captured-piece rows, turn label, orbit camera, click/keyboard-to-square.
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { createRenderer, environment } from './renderer3d.js';
+import { createRenderer, environment, pixelRatioFor } from './renderer3d.js';
 import { makePiece, setGlow, glowMaterials, pieceMaterials } from './pieces3d.js';
 import { FILES, TOP, at, COLORS, buildSquares } from './squares3d.js';
 import { createInput } from './input3d.js';
@@ -25,6 +25,7 @@ function graveSpot(color, i) {
 
 export function createBoard3D(container, onSquare, onOrbit, onContextLost) {
   const renderer = createRenderer(container);
+  let maxRatio = renderer.getPixelRatio(); // supersampling target; the frame-time probe may lower it
   renderer.domElement.addEventListener('webglcontextlost', () => onContextLost?.());
   const scene = new THREE.Scene();
   const envMap = environment(renderer);
@@ -61,7 +62,7 @@ export function createBoard3D(container, onSquare, onOrbit, onContextLost) {
   function setScene(name) {
     if (name === roomName) return;
     roomName = name;
-    if (room) { scene.remove(room.group); disposeTree(room.group); }
+    if (room) { scene.remove(room.group); disposeTree(room.group); if (room.background?.isTexture) room.background.dispose(); } // the sky gradient is a texture too
     room = buildRoom(name);
     scene.add(room.group);
     scene.background = room.background;
@@ -202,6 +203,7 @@ export function createBoard3D(container, onSquare, onOrbit, onContextLost) {
   function resize() {
     const { clientWidth: w, clientHeight: h } = container;
     if (!w || !h) return;
+    renderer.setPixelRatio(pixelRatioFor(w, h, maxRatio)); // capped for big windows, see PIXEL_BUDGET
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -229,8 +231,8 @@ export function createBoard3D(container, onSquare, onOrbit, onContextLost) {
     perf.n++;
     if (perf.n === 30) perf.t0 = now;
     if (perf.n !== 90) return;
-    if ((now - perf.t0) / 60 > 20 && renderer.getPixelRatio() > devicePixelRatio) {
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    if ((now - perf.t0) / 60 > 20 && maxRatio > devicePixelRatio) {
+      maxRatio = Math.min(devicePixelRatio, 2);
       resize();
     }
   }

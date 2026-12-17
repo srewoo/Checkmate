@@ -156,7 +156,7 @@ export function disposeTree(root) {
   root.traverse((o) => {
     o.geometry?.dispose();
     for (const m of [o.material].flat().filter(Boolean)) {
-      for (const k of ['map', 'bumpMap', 'normalMap', 'emissiveMap']) m[k]?.dispose();
+      for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); // every map slot, not a hand-kept list
       m.dispose();
     }
   });

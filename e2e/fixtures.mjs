@@ -29,7 +29,7 @@ export const test = base.extend({
       const url = `chrome-extension://${extensionId}/game.html`;
       await page.goto(url);
       await page.evaluate((s) => {
-        localStorage.setItem('checkmate.settings', JSON.stringify({ tilt: false, speak: false, ambient: false, sfx: false, ...s }));
+        localStorage.setItem('checkmate.settings', JSON.stringify({ v: 2, tilt: false, speak: false, ambient: false, sfx: false, ...s }));
         sessionStorage.setItem('checkmate.introShown', '1'); // a returning session: no intro or home screen in the way
       }, settings);
       await page.reload();

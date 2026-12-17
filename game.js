@@ -44,6 +44,7 @@ function onContextLost() {
     return;
   }
   gpuFailed = true;
+  heard('The graphics driver reset twice, so this window switched to the 2D board. Reopen the window to try 3D again.');
   g.board3d?.stop();
   g.board3d = null;
   applyLook();
@@ -53,8 +54,11 @@ function applyLook() {
   document.body.dataset.scene = settings.scene;
   if (settings.tilt && !g.board3d && !gpuFailed) {
     try { g.board3d = createBoard3D($('board3d'), onSquare, () => { $('hint').hidden = true; }, onContextLost); } catch (err) {
+      // not saved: right after a GPU crash WebGL can be briefly unavailable, and turning 3D off for good would
+      // leave every later window on the 2D board. The next window tries 3D again.
       console.warn('[checkmate] WebGL unavailable, using the 2D board:', err);
-      settings.tilt = false;
+      gpuFailed = true;
+      heard('3D graphics are unavailable right now, so this window uses the 2D board. Reopen the window to try 3D again.');
     }
   }
   g.board3d?.setScene(settings.scene);

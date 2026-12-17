@@ -7,13 +7,26 @@ import { store } from './cloud.js';
 
 const KEY = 'checkmate.settings';
 export const DEFAULTS = {
-  mode: 'local', color: 'w', level: 'medium', style: 'balanced', engine: 'stockfish', clock: '10+0', pz: 'rush', scene: 'indoor', theme: 'wood',
-  tilt: true, speak: true, ambient: true, sfx: true, react: true, evalBar: false, panelMin: false, blind: false,
+  mode: 'ai', color: 'w', level: 'easy', style: 'balanced', engine: 'chrome', clock: '10+0', pz: 'rush', scene: 'park', theme: 'marble',
+  tilt: true, speak: false, ambient: false, sfx: false, react: true, evalBar: true, panelMin: false, blind: false,
   drill: 'kq-k', opening: 'ruy-closed',
-};
+}; // engine 'chrome' falls back to Stockfish wherever Chrome's built-in AI isn't available
+
+const SETTINGS_VERSION = 2;
+
+/**
+ * Upgrades saved settings. v2: the 3D board comes back on once, because older builds saved it off by themselves after a
+ * WebGL failure (the player never chose it). Turning it off from v2 on sticks.
+ */
+export function migrateSettings(saved) {
+  const s = { ...saved };
+  if (!(s.v >= 2)) s.tilt = true;
+  s.v = SETTINGS_VERSION;
+  return s;
+}
 
 function readSaved() {
-  try { return JSON.parse(store.getItem(KEY)) ?? {}; } catch { return {}; }
+  try { return migrateSettings(JSON.parse(store.getItem(KEY)) ?? {}); } catch { return migrateSettings({}); }
 }
 export function saveSettings() {
   try { store.setItem(KEY, JSON.stringify(g.settings)); } catch { /* storage disabled: settings just won't persist */ }
